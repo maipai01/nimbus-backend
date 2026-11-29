@@ -7,8 +7,14 @@ param([string]$Cloudflared = "$PSScriptRoot\..\..\tools\cloudflared\cloudflared.
 
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
-$log = Join-Path $env:TEMP "nimbus-tunnel.log"
-if (Test-Path $log) { Remove-Item $log -Force }
+# a fresh log file per run, so an older tunnel that is still running can't lock it
+$log = Join-Path $env:TEMP ("nimbus-tunnel-{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))
+
+$running = @(Get-Process cloudflared -ErrorAction SilentlyContinue)
+if ($running.Count -gt 0) {
+    Write-Host "Note: $($running.Count) other cloudflared tunnel(s) already running (PID $($running.Id -join ', '))." -ForegroundColor Yellow
+    Write-Host "      Old links keep working until those windows are closed. Starting a new one anyway." -ForegroundColor Yellow
+}
 
 Write-Host "Starting Cloudflare tunnel -> http://localhost:8000 ..."
 $p = Start-Process -FilePath $Cloudflared -ArgumentList @("tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://localhost:8000") `
