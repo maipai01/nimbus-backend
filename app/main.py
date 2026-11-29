@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import config, db, decision, mqtt_bridge
 from .api import router
@@ -26,3 +27,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Nimbus Backend", version="2.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(router)
+
+# Serve the built dashboard at "/" (same origin as the API -> one public URL for everything)
+if config.DASHBOARD_DIR and Path(config.DASHBOARD_DIR, "index.html").exists():
+    app.mount("/", StaticFiles(directory=config.DASHBOARD_DIR, html=True), name="dashboard")

@@ -34,6 +34,17 @@ def _check_key(key: str | None):
         raise HTTPException(401, "invalid api key")
 
 
+def _check_dashboard(key: str | None):
+    if config.DASHBOARD_KEY and key != config.DASHBOARD_KEY:
+        raise HTTPException(401, "dashboard password required")
+
+
+@router.get("/auth/check")
+def auth_check(x_dashboard_key: str | None = Header(None)):
+    _check_dashboard(x_dashboard_key)
+    return {"ok": True, "required": bool(config.DASHBOARD_KEY)}
+
+
 def _gateway_or_404(gw: str) -> dict:
     row = db.get_gateway(gw)
     if not row:
@@ -205,7 +216,8 @@ class CoverBody(BaseModel):
 
 
 @router.post("/gateways/{gw}/mode")
-def set_mode(gw: str, body: ModeBody):
+def set_mode(gw: str, body: ModeBody, x_dashboard_key: str | None = Header(None)):
+    _check_dashboard(x_dashboard_key)
     _gateway_or_404(gw)
     if body.mode not in ("auto", "manual"):
         raise HTTPException(400, "mode must be auto or manual")
@@ -216,7 +228,8 @@ def set_mode(gw: str, body: ModeBody):
 
 
 @router.post("/gateways/{gw}/cover")
-def control_cover(gw: str, body: CoverBody):
+def control_cover(gw: str, body: CoverBody, x_dashboard_key: str | None = Header(None)):
+    _check_dashboard(x_dashboard_key)
     _gateway_or_404(gw)
     if body.action not in ("open", "close"):
         raise HTTPException(400, "action must be open or close")
@@ -229,13 +242,15 @@ def control_cover(gw: str, body: CoverBody):
 
 
 @router.post("/gateways/{gw}/capture")
-def capture(gw: str):
+def capture(gw: str, x_dashboard_key: str | None = Header(None)):
+    _check_dashboard(x_dashboard_key)
     _gateway_or_404(gw)
     return {"cmd_id": mqtt_bridge.send_actuator(gw, "camera", "capture", "dashboard")}
 
 
 @router.post("/gateways/{gw}/laundry/start")
-def laundry_start(gw: str):
+def laundry_start(gw: str, x_dashboard_key: str | None = Header(None)):
+    _check_dashboard(x_dashboard_key)
     _gateway_or_404(gw)
     db.touch_gateway(gw, laundry_started_at=db.ts(None), dry_score=0, dry_notified=False)
     db.insert_event(gw, db.ts(None), "laundry_start", {"by": "dashboard"})
@@ -243,7 +258,8 @@ def laundry_start(gw: str):
 
 
 @router.post("/gateways/{gw}/laundry/stop")
-def laundry_stop(gw: str):
+def laundry_stop(gw: str, x_dashboard_key: str | None = Header(None)):
+    _check_dashboard(x_dashboard_key)
     _gateway_or_404(gw)
     db.touch_gateway(gw, laundry_started_at=None)
     db.insert_event(gw, db.ts(None), "laundry_stop", {"by": "dashboard"})

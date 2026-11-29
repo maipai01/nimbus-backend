@@ -14,6 +14,10 @@ MQTT_PASSWORD = _env("MQTT_PASSWORD", "")
 
 # Shared secret for device -> backend HTTP calls (gateway image upload, ML annotated upload)
 DEVICE_API_KEY = _env("DEVICE_API_KEY", "change-me")
+# Password for dashboard control buttons (mode / cover / capture / laundry). Empty = no password.
+DASHBOARD_KEY = _env("DASHBOARD_KEY", "")
+# Built dashboard (nimbus-dashboard/build) served at "/" so one URL serves web + API
+DASHBOARD_DIR = _env("DASHBOARD_DIR", "")
 
 IMAGE_DIR = _env("IMAGE_DIR", "./data/images")
 # URL the ML service uses to download images (inside docker: http://backend:8000)

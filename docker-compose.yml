@@ -38,8 +38,10 @@ services:
       MQTT_HOST: mosquitto
       IMAGE_DIR: /data/images
       INTERNAL_BASE_URL: http://backend:8000
+      DASHBOARD_DIR: /srv/dashboard
     volumes:
       - images:/data/images
+      - ../nimbus-dashboard/build:/srv/dashboard:ro   # npm run build in nimbus-dashboard first
     depends_on: [timescaledb, mosquitto]
 
   ml:
