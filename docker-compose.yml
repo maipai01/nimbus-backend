@@ -1,0 +1,57 @@
+# Whole cloud/on-premise side of Nimbus Pro: MQTT broker + TimescaleDB + backend + ML service.
+# Expects the ML repo checked out next to this one: ../nimbus-ml
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.21
+    restart: unless-stopped
+    ports: ["1883:1883"]
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+    command: >
+      sh -c 'touch /mosquitto/data/passwd &&
+             mosquitto_passwd -b /mosquitto/data/passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD" &&
+             chown mosquitto:mosquitto /mosquitto/data/passwd && chmod 0700 /mosquitto/data/passwd &&
+             exec mosquitto -c /mosquitto/config/mosquitto.conf'
+
+  timescaledb:
+    image: timescale/timescaledb:2.19.3-pg16
+    restart: unless-stopped
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: nimbus
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: nimbus
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  backend:
+    build: .
+    restart: unless-stopped
+    ports: ["8000:8000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://nimbus:${DB_PASSWORD}@timescaledb:5432/nimbus
+      MQTT_HOST: mosquitto
+      IMAGE_DIR: /data/images
+      INTERNAL_BASE_URL: http://backend:8000
+    volumes:
+      - images:/data/images
+    depends_on: [timescaledb, mosquitto]
+
+  ml:
+    build: ../nimbus-ml
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MQTT_HOST: mosquitto
+      BACKEND_URL: http://backend:8000
+    depends_on: [mosquitto, backend]
+
+volumes:
+  mosquitto-data:
+  db-data:
+  images:

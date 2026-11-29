@@ -1,0 +1,28 @@
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import config, db, decision, mqtt_bridge
+from .api import router
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Path(config.IMAGE_DIR).mkdir(parents=True, exist_ok=True)
+    db.init()
+    mqtt_bridge.start()
+    decision.start()
+    yield
+    decision.stop()
+    mqtt_bridge.stop()
+    db.pool.close()
+
+
+app = FastAPI(title="Nimbus Backend", version="2.0.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(router)
