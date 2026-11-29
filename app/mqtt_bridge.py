@@ -118,6 +118,10 @@ def _on_message(client, userdata, m):
         return
     try:
         payload = json.loads(m.payload.decode("utf-8") or "{}")
+        if m.retain and parts[3] == "status":
+            # replayed retained presence after a backend restart: update state, don't log a new event
+            db.touch_gateway(parts[2], online=bool(payload.get("online")), ip=payload.get("ip"))
+            return
         handler(parts, payload)
     except Exception:
         log.exception("failed to handle %s", m.topic)

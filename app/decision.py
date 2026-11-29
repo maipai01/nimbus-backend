@@ -30,6 +30,7 @@ class GwState:
     last_close_cmd_at: float = 0
     last_open_cmd_at: float = 0
     last_ai_request_at: float = 0
+    last_ai_rule_risk: float = 0
     led_level: str = ""
     last_dry_ts: float = 0
     last: dict = field(default_factory=dict)  # last evaluation result (for the dashboard)
@@ -211,15 +212,42 @@ def evaluate(gw: str, reason: str = "tick") -> dict:
         return res
 
 
+def ai_usage_today(gw: str) -> dict:
+    r = db.q1("""SELECT count(*) AS calls, coalesce(sum((ai->'tokens'->>'total')::int), 0) AS tokens
+                 FROM inference WHERE gateway_id = %s AND ai IS NOT NULL
+                 AND time >= date_trunc('day', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok'""",
+              (gw,))
+    return {"calls": int(r["calls"]), "tokens": int(r["tokens"]), "limit": config.AI_DAILY_LIMIT}
+
+
+def should_call_ai(gw: str, rule_risk: float) -> tuple[bool, str]:
+    st = state(gw)
+    now = time.time()
+    since = now - st.last_ai_request_at
+    if ai_usage_today(gw)["calls"] >= config.AI_DAILY_LIMIT:
+        return False, "daily_limit"
+    if since < config.AI_MIN_INTERVAL_SEC:
+        return False, "min_interval"
+    if rule_risk >= config.AI_MIN_RULE_RISK:
+        return True, "risky"
+    if abs(rule_risk - st.last_ai_rule_risk) >= config.AI_CHANGE_RISK:
+        return True, "risk_changed"
+    if since >= config.AI_PERIOD_SEC:
+        return True, "periodic"
+    return False, "calm"
+
+
 def build_ml_request(gw: str, image_id: int, image_url: str) -> dict:
     res = compute(gw)
     st = state(gw)
-    now = time.time()
-    call_ai = res["rule_risk"] >= config.AI_MIN_RULE_RISK or now - st.last_ai_request_at >= config.AI_PERIOD_SEC
+    call_ai, why = should_call_ai(gw, res["rule_risk"])
     if call_ai:
-        st.last_ai_request_at = now
-    return {"image_id": image_id, "gateway_id": gw, "image_url": image_url,
-            "rule_risk": res["rule_risk"], "call_ai": call_ai, "sensor_summary": res["summary"]}
+        st.last_ai_request_at = time.time()
+        st.last_ai_rule_risk = res["rule_risk"]
+    log.info("ML request image %s: call_ai=%s (%s)", image_id, call_ai, why)
+    summary = {k: v for k, v in res["summary"].items() if v is not None}
+    return {"image_id": image_id, "gateway_id": gw, "image_url": image_url, "rule_risk": res["rule_risk"],
+            "call_ai": call_ai, "ai_reason": why, "sensor_summary": summary}
 
 
 # ---------------- laundry dryness estimator ----------------

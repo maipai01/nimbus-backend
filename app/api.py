@@ -86,6 +86,7 @@ def overview(gw: str):
         "inference": _clean(inf),
         "image": (_image_urls(img["id"], bool(img["annotated_path"])) | {"time": img["time"].timestamp()}) if img else None,
         "laundry": decision.laundry_status(row),
+        "ai_usage": decision.ai_usage_today(gw),
         "thresholds": {"warn": config.RISK_WARN, "close": config.RISK_CLOSE, "reopen": config.RISK_REOPEN},
     }
 

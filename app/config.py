@@ -32,8 +32,15 @@ RISK_REOPEN = float(_env("RISK_REOPEN", "30"))
 REOPEN_ROUNDS = int(_env("REOPEN_ROUNDS", "3"))
 RAIN_WET_ROUNDS = int(_env("RAIN_WET_ROUNDS", "3"))
 AI_WEIGHT = float(_env("AI_WEIGHT", "0.3"))
+# AI (Gemini) call budget — keeps the free tier alive all day:
+#   never more than AI_DAILY_LIMIT calls/day, never closer than AI_MIN_INTERVAL_SEC apart;
+#   call when rule risk >= AI_MIN_RULE_RISK, when rule risk moved >= AI_CHANGE_RISK since the last call,
+#   or at least every AI_PERIOD_SEC while calm.  Worst case 288/day, calm day ~48/day.
 AI_MIN_RULE_RISK = float(_env("AI_MIN_RULE_RISK", "40"))
-AI_PERIOD_SEC = int(_env("AI_PERIOD_SEC", "600"))
+AI_PERIOD_SEC = int(_env("AI_PERIOD_SEC", "1800"))
+AI_MIN_INTERVAL_SEC = int(_env("AI_MIN_INTERVAL_SEC", "300"))
+AI_CHANGE_RISK = float(_env("AI_CHANGE_RISK", "15"))
+AI_DAILY_LIMIT = int(_env("AI_DAILY_LIMIT", "300"))
 WARN_COOLDOWN_SEC = int(_env("WARN_COOLDOWN_SEC", "900"))
 EVAL_INTERVAL_SEC = int(_env("EVAL_INTERVAL_SEC", "10"))
 INFERENCE_MAX_AGE_SEC = int(_env("INFERENCE_MAX_AGE_SEC", "900"))
