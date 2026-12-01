@@ -181,12 +181,12 @@ def evaluate(gw: str, reason: str = "tick") -> dict:
                     mqtt_bridge.send_actuator(gw, "cover", "safe_close", why)
                     db.touch_gateway(gw, closed_by_system=True)
                     action = "close"
-                    msg = _ai_message(res) or f"☔ {why} — ระบบกำลังปิดหลังคาให้"
+                    msg = _ai_message(res) or f"☔ {why} — ระบบกำลังหุบราวตากผ้าให้"
                     line.push(f"{msg}\n{laundry}".strip(), image_id)
             elif now - st.last_urgent_at > config.WARN_COOLDOWN_SEC:
                 st.last_urgent_at = now
                 action = "notify"
-                line.push(f"⚠️ โหมด Manual: {why} {laundry} — กรุณาปิดหลังคา".strip(), image_id)
+                line.push(f"⚠️ โหมด Manual: {why} {laundry} — กรุณาเก็บผ้า หรือหุบราว".strip(), image_id)
         elif risk >= config.RISK_WARN:
             st.low_rounds = 0
             if now - st.last_warn_at > config.WARN_COOLDOWN_SEC:
@@ -203,7 +203,7 @@ def evaluate(gw: str, reason: str = "tick") -> dict:
                 mqtt_bridge.send_actuator(gw, "cover", "open", f"risk={risk} < {config.RISK_REOPEN}")
                 db.touch_gateway(gw, closed_by_system=False)
                 action, why = "open", f"ปลอดภัยแล้ว: risk < {config.RISK_REOPEN:.0f} ติดกัน {st.low_rounds} รอบ"
-                line.push("☀️ ฝนหยุดแล้ว เปิดหลังคาให้อีกครั้ง")
+                line.push("☀️ ฝนหยุดแล้ว กางราวตากผ้าให้อีกครั้ง")
 
         decision = {"risk": risk, "rule_risk": res["rule_risk"], "ai_risk": res["ai_risk"],
                     "components": res["components"], "action": action, "source": source, "reason": why}
